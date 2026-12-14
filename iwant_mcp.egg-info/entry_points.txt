@@ -1,0 +1,2 @@
+[console_scripts]
+iwant = iwant_mcp.cli:main

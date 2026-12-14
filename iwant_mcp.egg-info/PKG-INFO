@@ -1,0 +1,188 @@
+Metadata-Version: 2.4
+Name: iwant-mcp
+Version: 0.1.0
+Summary: Screenshot anything -> Auto-setup on your PC via AI Agent (Antigravity, Cursor, Claude)
+License: MIT
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: mcp>=1.0.0
+Requires-Dist: pillow>=10.0.0
+Requires-Dist: pyautogui>=0.9.54
+Requires-Dist: pygetwindow>=0.0.9
+
+
+# iwant MCP
+
+**Screenshot anything you want to install. Click "Setup Now". Let your AI agent handle the rest.**
+
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-18181B.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-18181B.svg)](LICENSE)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-18181B.svg)](#prerequisites)
+[![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-18181B.svg)](https://modelcontextprotocol.io)
+
+> **Demo:** *(Replace this line with a 15-second screen recording GIF showing `Win + Shift + S` -> Left-side popup -> Autonomous setup)*
+
+---
+
+## Why iwant MCP?
+
+Developers constantly spot useful CLI tools, GitHub repositories, MCP servers, and AI skills on YouTube, X, or blogs—take a quick screenshot—and completely forget about them.
+
+**iwant MCP** bridges your clipboard directly to your AI coding agent. Take a screenshot of any tool, repo, or configuration, and a minimal left-side prompt asks **"You Want?"**. With one click, your AI agent inspects the image, installs dependencies, configures files, and fixes errors autonomously.
+
+---
+
+## Key Features
+
+- **Multi-Agent Support:** Interactive setup for **Google Antigravity**, **OpenAI Codex CLI**, and **Claude Code**.
+- **Auto-Wake Execution:** Clicking **Setup Now** focuses your IDE (or launches it automatically if closed) and starts the setup immediately.
+- **Lazy Queue Mode:** Don't want to interrupt your flow? Click **Save to Queue** to collect screenshots all day, then batch-install everything later.
+- **Persistent History:** Completed setups are logged with summaries so you can ask your agent what you installed last week.
+- **Silent Auto-Startup:** Runs invisibly in the background on Windows boot with zero terminal clutter.
+
+---
+
+## Supported Agents
+
+| Agent | MCP Registration | "Setup Now" Behavior |
+| :--- | :--- | :--- |
+| **Google Antigravity** | `~/.gemini/config/mcp_config.json` | Focuses IDE (or launches if closed), opens chat, and triggers setup |
+| **OpenAI Codex CLI** | `codex mcp add` / `~/.codex/config.toml` | Opens a new PowerShell window running `codex` with the setup prompt |
+| **Claude Code** | `claude mcp add` / `~/.claude.json` | Opens a new PowerShell window running `claude` with the setup prompt |
+
+---
+
+## Full Setup Guide
+
+### Prerequisites
+
+- **OS:** Windows 10 / 11 (macOS/Linux manual watcher mode supported)
+- **Python:** Version `3.10` or higher
+- **AI Agent:** At least one of Google Antigravity, Codex CLI, or Claude Code installed
+
+### Step 1: Clone and Install
+
+Open a terminal (CMD or PowerShell) and run:
+
+```bash
+git clone [https://github.com/YOUR_USERNAME/iwant-mcp.git](https://github.com/YOUR_USERNAME/iwant-mcp.git)
+cd iwant-mcp
+pip install -e .
+
+```
+
+### Step 2: Run Interactive Setup
+
+Run the setup wizard to choose your AI agent, inject the MCP configuration, and enable Windows background auto-startup:
+
+```bash
+iwant init
+
+```
+
+> **Note for Windows Users:** If you see `'iwant' is not recognized as an internal or external command`, run the module directly:
+> ```bash
+> python -m iwant_mcp.cli init
+> 
+> ```
+> 
+
+
+During setup, select your preferred agent:
+
+```text
+=== iwant MCP Setup ===
+
+Which AI agent do you want to use with iwant MCP?
+  1. Google Antigravity
+  2. Codex (OpenAI Codex CLI)
+  3. Claude Code
+
+Select an option (1/2/3): 1
+
+```
+
+Once selected, `iwant init` automatically:
+
+1. Saves your agent preference to `~/.iwant-mcp/config.json`.
+2. Registers `iwant-mcp` in your chosen agent's MCP configuration.
+3. Creates a silent startup script in your Windows Startup folder and starts the background watcher immediately.
+
+### Step 3: Refresh Your AI Agent
+
+* **Google Antigravity:** Open **MCP Servers** -> **Manage MCP Servers** -> click **Refresh**. Verify `iwant-mcp` shows as active.
+* **Codex CLI / Claude Code:** Start a new session to load the newly registered `iwant-mcp` tools.
+
+### Optional: Add `iwant` to Windows PATH
+
+If `pip install` warned that your Python `Scripts` folder is not on `PATH`, run this once in PowerShell (replace `Python315` with your installed Python version):
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+    "Path",
+    $env:Path + ";$env:APPDATA\Python\Python315\Scripts",
+    "User"
+)
+
+```
+
+Restart your terminal to use `iwant` globally.
+
+---
+
+## How to Use
+
+### Instant Setup Workflow
+
+1. See any software, CLI tool, GitHub repo, MCP server, or AI Skill on your screen.
+2. Press **`Win + Shift + S`** and capture the area.
+3. A clean **"You Want?"** card appears on the **left side** of your display:
+* **Setup Now:** Saves the screenshot, wakes your configured AI agent, and starts autonomous installation.
+* **Save to Queue:** Silently stores the screenshot for later without opening your agent.
+* **Close:** Dismisses the prompt (also auto-dismisses after 15 seconds).
+
+
+
+### Working with the Queue & History
+
+Whenever you open your AI agent later, use natural prompts like:
+
+* *"Check my iwant queue and set up all pending items."*
+* *"Show me the history of tools I installed with iwant."*
+* *"What was that terminal tool I screenshotted yesterday?"*
+
+---
+
+## MCP Tools Reference
+
+`iwant-mcp` exposes the following tools over standard MCP `stdio`:
+
+| Tool | Description |
+| --- | --- |
+| `list_iwant_queue(include_done=False)` | Lists all pending screenshots in the queue (set `include_done=True` to view history). |
+| `get_latest_iwant()` | Returns the most recent pending screenshot image and autonomous setup instructions. |
+| `get_iwant_item(snap_id)` | Returns a specific queued screenshot by ID along with setup instructions. |
+| `mark_iwant_done(snap_id, name, summary)` | Marks a queued item as completed and saves its name and summary to history. |
+
+---
+
+## CLI Commands
+
+| Command | Description |
+| --- | --- |
+| `iwant init` | Run the interactive agent selector, configure MCP, and enable auto-startup. |
+| `iwant start` | Run the clipboard watcher in the foreground (useful for debugging). |
+| `iwant mcp` | Start the MCP `stdio` server directly. |
+
+---
+
+## Troubleshooting
+
+* **Popup does not appear after taking a screenshot:**
+Make sure you copied the screenshot to the clipboard (default behavior of `Win + Shift + S`). Test the watcher in the foreground using `python -m iwant_mcp.cli start` to check for errors.
+* **Switching to a different AI agent later:**
+Simply re-run `iwant init` (or `python -m iwant_mcp.cli init`) and choose another option.
+* **Stopping the background watcher:**
+Open Task Manager, end the `pythonw.exe` process, and remove `iwant_mcp_watcher.vbs` from `Win + R` -> `shell:startup`.
+
+---

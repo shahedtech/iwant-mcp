@@ -1,0 +1,13 @@
+README.md
+pyproject.toml
+iwant_mcp/__init__.py
+iwant_mcp/cli.py
+iwant_mcp/launcher.py
+iwant_mcp/server.py
+iwant_mcp/watcher.py
+iwant_mcp.egg-info/PKG-INFO
+iwant_mcp.egg-info/SOURCES.txt
+iwant_mcp.egg-info/dependency_links.txt
+iwant_mcp.egg-info/entry_points.txt
+iwant_mcp.egg-info/requires.txt
+iwant_mcp.egg-info/top_level.txt
