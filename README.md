@@ -62,7 +62,7 @@ Developers constantly spot useful CLI tools, GitHub repositories, MCP servers, a
 ### Step 1: Clone and Install
 
 ```bash
-git clone [https://github.com/YOUR_USERNAME/iwant-mcp.git](https://github.com/shahedtech/iwant-mcp.git)
+git clone https://github.com/shahedtech/iwant-mcp.git
 cd iwant-mcp
 pip install -e .
 ```
