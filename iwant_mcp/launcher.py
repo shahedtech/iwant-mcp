@@ -1,3 +1,5 @@
+import ctypes
+import ctypes.wintypes
 import json
 import os
 import shlex
@@ -97,41 +99,157 @@ def _launch_antigravity() -> bool:
     return False
 
 
+_VK_CONTROL = 0x11
+_VK_RETURN = 0x0D
+_VK_L = 0x4C
+_VK_V = 0x56
+_INPUT_KEYBOARD = 1
+_KEYEVENTF_KEYUP = 0x0002
+_SW_RESTORE = 9
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+def _find_antigravity_hwnd_windows() -> int | None:
+    """Finds the visible Antigravity main window handle by process name (or title fallback)."""
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+
+    enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+    process_match: int | None = None
+    title_match: int | None = None
+
+    def _callback(hwnd, _lparam):
+        nonlocal process_match, title_match
+        if not user32.IsWindowVisible(hwnd):
+            return True
+
+        title_len = user32.GetWindowTextLengthW(hwnd)
+        if title_len <= 0:
+            return True
+
+        pid = ctypes.wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value:
+            hproc = kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+            if hproc:
+                try:
+                    buf_len = ctypes.wintypes.DWORD(260)
+                    exe_buf = ctypes.create_unicode_buffer(260)
+                    if kernel32.QueryFullProcessImageNameW(hproc, 0, exe_buf, ctypes.byref(buf_len)):
+                        exe_stem = Path(exe_buf.value).stem.lower()
+                        if exe_stem == "antigravity":
+                            process_match = int(hwnd)
+                            return False
+                finally:
+                    kernel32.CloseHandle(hproc)
+
+        if title_match is None:
+            title_buf = ctypes.create_unicode_buffer(title_len + 1)
+            user32.GetWindowTextW(hwnd, title_buf, title_len + 1)
+            if "antigravity" in title_buf.value.lower():
+                title_match = int(hwnd)
+
+        return True
+
+    user32.EnumWindows(enum_proc_type(_callback), 0)
+    return process_match if process_match is not None else title_match
+
+
+def _activate_hwnd_windows(hwnd: int) -> None:
+    """Restores and brings a Windows window to the foreground reliably."""
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, _SW_RESTORE)
+
+    fg_hwnd = user32.GetForegroundWindow()
+    if fg_hwnd != hwnd:
+        fg_tid = user32.GetWindowThreadProcessId(fg_hwnd, None) if fg_hwnd else 0
+        cur_tid = kernel32.GetCurrentThreadId()
+        attached = False
+        if fg_tid and fg_tid != cur_tid:
+            attached = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+        try:
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                user32.AttachThreadInput(cur_tid, fg_tid, False)
+
+
+def _send_windows_key_combo(*vk_codes: int) -> None:
+    """Sends a key combination atomically via Win32 SendInput."""
+    class MOUSEINPUT(ctypes.Structure):
+        _fields_ = [
+            ("dx", ctypes.wintypes.LONG),
+            ("dy", ctypes.wintypes.LONG),
+            ("mouseData", ctypes.wintypes.DWORD),
+            ("dwFlags", ctypes.wintypes.DWORD),
+            ("time", ctypes.wintypes.DWORD),
+            ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+        ]
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [
+            ("wVk", ctypes.wintypes.WORD),
+            ("wScan", ctypes.wintypes.WORD),
+            ("dwFlags", ctypes.wintypes.DWORD),
+            ("time", ctypes.wintypes.DWORD),
+            ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+        ]
+
+    class HARDWAREINPUT(ctypes.Structure):
+        _fields_ = [
+            ("uMsg", ctypes.wintypes.DWORD),
+            ("wParamL", ctypes.wintypes.WORD),
+            ("wParamH", ctypes.wintypes.WORD),
+        ]
+
+    class _INPUT_UNION(ctypes.Union):
+        _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT), ("hi", HARDWAREINPUT)]
+
+    class INPUT(ctypes.Structure):
+        _fields_ = [("type", ctypes.wintypes.DWORD), ("union", _INPUT_UNION)]
+
+    events = []
+    for vk in vk_codes:
+        events.append(INPUT(type=_INPUT_KEYBOARD, union=_INPUT_UNION(ki=KEYBDINPUT(wVk=vk, dwFlags=0))))
+    for vk in reversed(vk_codes):
+        events.append(
+            INPUT(type=_INPUT_KEYBOARD, union=_INPUT_UNION(ki=KEYBDINPUT(wVk=vk, dwFlags=_KEYEVENTF_KEYUP)))
+        )
+
+    arr = (INPUT * len(events))(*events)
+    ctypes.windll.user32.SendInput(len(events), arr, ctypes.sizeof(INPUT))
+
+
 def _trigger_antigravity_windows(wait_timeout: int) -> bool:
-    import pyautogui
-    import pygetwindow as gw
-
-    def find_win():
-        wins = gw.getWindowsWithTitle("Antigravity")
-        return wins[0] if wins else None
-
-    win = find_win()
-    if not win:
+    hwnd = _find_antigravity_hwnd_windows()
+    if not hwnd:
         if not _launch_antigravity():
             return False
 
         start = time.time()
         while time.time() - start < wait_timeout:
-            time.sleep(1.0)
-            win = find_win()
-            if win:
-                time.sleep(4.0)
+            time.sleep(0.25)
+            hwnd = _find_antigravity_hwnd_windows()
+            if hwnd:
+                time.sleep(1.5)
                 break
 
-    if not win:
+    if not hwnd:
         return False
 
     try:
-        if win.isMinimized:
-            win.restore()
-        win.activate()
-        time.sleep(0.7)
+        _activate_hwnd_windows(hwnd)
+        time.sleep(0.10)
 
-        pyautogui.hotkey("ctrl", "l")
-        time.sleep(0.5)
-        pyautogui.hotkey("ctrl", "v")
-        time.sleep(0.25)
-        pyautogui.press("enter")
+        _send_windows_key_combo(_VK_CONTROL, _VK_L)
+        time.sleep(0.15)
+        _send_windows_key_combo(_VK_CONTROL, _VK_V)
+        time.sleep(0.08)
+        _send_windows_key_combo(_VK_RETURN)
         return True
     except Exception:
         return False
@@ -158,9 +276,9 @@ def _trigger_antigravity_macos(wait_timeout: int) -> bool:
             return False
         start = time.time()
         while time.time() - start < wait_timeout:
-            time.sleep(1.0)
+            time.sleep(0.3)
             if _is_macos_antigravity_running():
-                time.sleep(4.0)
+                time.sleep(2.0)
                 break
 
     if not _is_macos_antigravity_running():
@@ -175,14 +293,14 @@ def _trigger_antigravity_macos(wait_timeout: int) -> bool:
     end tell
     """
     subprocess.run(["osascript", "-e", activate_script], capture_output=True)
-    time.sleep(0.7)
+    time.sleep(0.2)
 
     paste_script = """
     tell application "System Events"
         keystroke "l" using command down
-        delay 0.5
+        delay 0.2
         keystroke "v" using command down
-        delay 0.25
+        delay 0.1
         key code 36
     end tell
     """
@@ -215,10 +333,10 @@ def _trigger_antigravity_linux(wait_timeout: int) -> bool:
             return False
         start = time.time()
         while time.time() - start < wait_timeout:
-            time.sleep(1.0)
+            time.sleep(0.3)
             win_id = _find_linux_antigravity_window()
             if win_id:
-                time.sleep(4.0)
+                time.sleep(2.0)
                 break
 
     if not win_id:
@@ -227,24 +345,24 @@ def _trigger_antigravity_linux(wait_timeout: int) -> bool:
     try:
         if shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowactivate", "--sync", win_id], capture_output=True)
-            time.sleep(0.7)
+            time.sleep(0.2)
             subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+l"], capture_output=True)
-            time.sleep(0.5)
+            time.sleep(0.2)
             subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], capture_output=True)
-            time.sleep(0.25)
+            time.sleep(0.1)
             subprocess.run(["xdotool", "key", "--clearmodifiers", "Return"], capture_output=True)
             return True
 
         if shutil.which("wmctrl"):
             subprocess.run(["wmctrl", "-i", "-a", win_id], capture_output=True)
-            time.sleep(0.7)
+            time.sleep(0.2)
 
         import pyautogui
 
         pyautogui.hotkey("ctrl", "l")
-        time.sleep(0.5)
+        time.sleep(0.2)
         pyautogui.hotkey("ctrl", "v")
-        time.sleep(0.25)
+        time.sleep(0.1)
         pyautogui.press("enter")
         return True
     except Exception:

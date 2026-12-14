@@ -151,6 +151,28 @@ class CrossPlatformTests(unittest.TestCase):
             args = mock_popen.call_args[0][0]
             self.assertEqual(args[0], "gnome-terminal")
 
+    def test_trigger_antigravity_windows_uses_fast_hwnd_path(self):
+        sent_combos = []
+        with (
+            patch.object(launcher, "_find_antigravity_hwnd_windows", return_value=12345),
+            patch.object(launcher, "_launch_antigravity") as mock_launch,
+            patch.object(launcher, "_activate_hwnd_windows") as mock_activate,
+            patch.object(launcher, "_send_windows_key_combo", side_effect=lambda *args: sent_combos.append(args)),
+            patch.object(launcher.time, "sleep"),
+        ):
+            ok = launcher._trigger_antigravity_windows(wait_timeout=5)
+            self.assertTrue(ok)
+            mock_launch.assert_not_called()
+            mock_activate.assert_called_once_with(12345)
+            self.assertEqual(
+                sent_combos,
+                [
+                    (launcher._VK_CONTROL, launcher._VK_L),
+                    (launcher._VK_CONTROL, launcher._VK_V),
+                    (launcher._VK_RETURN,),
+                ],
+            )
+
     def test_cli_status_runs_cleanly(self):
         with (
             patch.object(cli, "get_os", return_value="linux"),

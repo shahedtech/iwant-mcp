@@ -214,7 +214,7 @@ def watch_clipboard(root: tk.Tk):
     except Exception:
         pass
 
-    root.after(1000, watch_clipboard, root)
+    root.after(500, watch_clipboard, root)
 
 
 _lock_socket = None
