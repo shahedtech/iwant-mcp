@@ -6,6 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-18181B.svg)](LICENSE)
 [![Platform: Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-18181B.svg)](#prerequisites)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-18181B.svg)](https://modelcontextprotocol.io)
+[![M8ven Score](https://m8ven.ai/badge/mcp/shahedtech/iwant-mcp)](https://m8ven.ai/mcp/shahedtech/iwant-mcp?s=readme)
 
 ---
 
